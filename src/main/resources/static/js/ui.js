@@ -209,6 +209,43 @@
     itens.forEach(function (el) { observador.observe(el); });
   };
 
+  /* ---------------- diálogo de confirmação ---------------- */
+  // data-abrir-dialogo="id" abre; data-fechar-dialogo (ou clique no fundo) fecha
+  document.addEventListener('click', function (e) {
+    var abrir = e.target.closest('[data-abrir-dialogo]');
+    if (abrir) {
+      var dlg = document.getElementById(abrir.dataset.abrirDialogo);
+      if (dlg && dlg.showModal) dlg.showModal();
+      return;
+    }
+    if (e.target.closest('[data-fechar-dialogo]')) {
+      e.target.closest('dialog').close();
+    } else if (e.target.matches && e.target.matches('dialog.cdlg')) {
+      e.target.close();
+    }
+  });
+
+  /* ---------------- impressão ---------------- */
+  // Imprime a seção .recibo da página: "termica" (bobina de 80mm) ou "pdf" (A4)
+  UI.imprimir = function (modo) {
+    var estilo = document.createElement('style');
+    estilo.id = 'estilo-pagina';
+    estilo.textContent = modo === 'termica'
+      ? '@page { size: 80mm auto; margin: 4mm; }'
+      : '@page { size: A4; margin: 16mm; }';
+    document.head.appendChild(estilo);
+    document.body.dataset.print = modo;
+
+    var limpar = function () {
+      var e = document.getElementById('estilo-pagina');
+      if (e) e.remove();
+      delete document.body.dataset.print;
+      window.removeEventListener('afterprint', limpar);
+    };
+    window.addEventListener('afterprint', limpar);
+    window.print();
+  };
+
   UI.midia();
   UI.revelar();
 })();

@@ -12,33 +12,21 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
-public interface ProdutoRepository  extends JpaRepository<Produto, Long> {
+public interface ProdutoRepository extends JpaRepository<Produto, Long> {
 
+    // Trava a linha até o fim da transação: duas vendas ao mesmo tempo não baixam o mesmo saldo
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Produto p WHERE p.id = :id")
     Optional<Produto> findByIdForUpdate(@Param("id") long id);
 
+    // nome e categoria chegam sempre preenchidos: "" significa "sem filtro"
+    // (parâmetro nulo em LOWER/CONCAT dá erro no PostgreSQL)
     @Query("SELECT p FROM Produto p WHERE " +
-            "(:nome IS NULL OR LOWER(p.nome) LIKE LOWER(CONCAT('%', :nome, '%'))) AND " +
-            "(:valorMin IS NULL OR p.preco >= :valorMin) AND " +
-            "(:valorMax IS NULL OR p.preco <= :valorMax) AND " +
-            "(:categoria IS NULL OR LOWER(p.categoria) LIKE LOWER(CONCAT('%', :categoria, '%')))")
-    List<Produto> buscarComFiltros(
-            @Param("nome") String nome,
-            @Param("valorMin") Double valorMin,
-            @Param("valorMax") Double valorMax,
-            @Param("categoria") String categoria
-    );
-    @Query("SELECT p FROM Produto p WHERE " +
-            "(:nome IS NULL OR LOWER(p.nome) LIKE LOWER(CONCAT('%', :nome, '%'))) AND " +
-            "(:valorMin IS NULL OR p.preco >= :valorMin) AND " +
-            "(:valorMax IS NULL OR p.preco <= :valorMax) AND " +
-            "(:categoria IS NULL OR LOWER(p.categoria) LIKE LOWER(CONCAT('%', :categoria, '%')))")
-    Page<Produto> buscarComFiltros(
-            @Param("nome") String nome,
-            @Param("valorMin") Double valorMin,
-            @Param("valorMax") Double valorMax,
-            @Param("categoria") String categoria,
-            Pageable pageable
-    );
+            "LOWER(p.nome) LIKE LOWER(CONCAT('%', :nome, '%')) AND " +
+            "(:categoria = '' OR LOWER(p.categoria) = LOWER(:categoria))")
+    Page<Produto> buscar(@Param("nome") String nome, @Param("categoria") String categoria, Pageable pageable);
+
+    @Query("SELECT DISTINCT p.categoria FROM Produto p " +
+            "WHERE p.categoria IS NOT NULL AND p.categoria <> '' ORDER BY p.categoria")
+    List<String> categorias();
 }

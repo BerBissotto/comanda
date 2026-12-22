@@ -10,17 +10,20 @@ import com.github.berbissotto.comanda.repository.ClienteRepository;
 import com.github.berbissotto.comanda.repository.ComandaRepository;
 import com.github.berbissotto.comanda.repository.ProdutoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
+import java.util.Optional;
+import java.util.TreeSet;
 
 @Service
 public class ComandaService {
@@ -65,10 +68,12 @@ public class ComandaService {
             quantidades.merge(item.produtoId(), item.quantidade(), Integer::sum);
         }
 
-        Map<Long, Produto> produtos = produtoRepository.findAllById(quantidades.keySet()).stream()
-                .collect(Collectors.toMap(Produto::getId, Function.identity()));
-        if (produtos.size() != quantidades.size()) {
-            throw new IllegalArgumentException("Um dos produtos da comanda não existe mais");
+        // Trava os produtos em ordem de id (evita impasse entre vendas simultâneas) antes de baixar o estoque
+        Map<Long, Produto> produtos = new LinkedHashMap<>();
+        for (Long produtoId : new TreeSet<>(quantidades.keySet())) {
+            Produto produto = produtoRepository.findByIdForUpdate(produtoId)
+                    .orElseThrow(() -> new IllegalArgumentException("Um dos produtos da comanda não existe mais"));
+            produtos.put(produtoId, produto);
         }
 
         YearMonth agora = YearMonth.now();
@@ -92,6 +97,14 @@ public class ComandaService {
             item.setNomeProduto(produto.getNome());
             item.setPrecoUnitario(BigDecimal.valueOf(produto.getPreco()).setScale(2, java.math.RoundingMode.HALF_UP));
             item.setQuantidade(entrada.getValue());
+            if (produto.isControlaEstoque()) {
+                if (produto.getQuantidade() < item.getQuantidade()) {
+                    throw new IllegalArgumentException("Estoque insuficiente de " + produto.getNome()
+                            + " (disponível: " + Math.max(produto.getQuantidade(), 0) + ")");
+                }
+                produto.setQuantidade(produto.getQuantidade() - item.getQuantidade());
+                item.setBaixouEstoque(true);
+            }
             comanda.adicionarItem(item);
             total = total.add(item.getSubtotal());
         }
@@ -105,6 +118,37 @@ public class ComandaService {
         comanda.setCliente(clienteRepository.save(cliente));
 
         return ComandaCriada.from(comandaRepository.save(comanda));
+    }
+
+    public Page<Comanda> historico(String busca, Pageable pageable) {
+        return comandaRepository.buscar(limpar(busca), pageable);
+    }
+
+    public Optional<Comanda> buscarComItens(Long id) {
+        return comandaRepository.buscarComItens(id);
+    }
+
+    /** Cancela a comanda e devolve ao estoque o que a venda tinha baixado. */
+    @Transactional
+    public void cancelar(Long id) {
+        Comanda comanda = comandaRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new IllegalArgumentException("Comanda não encontrada"));
+        if (comanda.isCancelada()) {
+            throw new IllegalArgumentException("Esta comanda já foi cancelada");
+        }
+
+        List<ItemComanda> baixados = comanda.getItens().stream()
+                .filter(item -> item.isBaixouEstoque() && item.getProduto() != null)
+                .sorted(Comparator.comparing(item -> item.getProduto().getId()))
+                .toList();
+        for (ItemComanda item : baixados) {
+            // produto excluído depois da venda: não há o que devolver
+            produtoRepository.findByIdForUpdate(item.getProduto().getId()).ifPresent(produto ->
+                    produto.setQuantidade(produto.getQuantidade() + item.getQuantidade()));
+        }
+
+        comanda.setCancelada(true);
+        comanda.setCanceladaEm(LocalDateTime.now());
     }
 
     public List<Cliente> buscarClientes(String trecho) {

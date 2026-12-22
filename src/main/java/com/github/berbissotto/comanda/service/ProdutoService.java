@@ -1,11 +1,13 @@
 package com.github.berbissotto.comanda.service;
 
 import com.github.berbissotto.comanda.model.Produto;
+import com.github.berbissotto.comanda.repository.ItemComandaRepository;
 import com.github.berbissotto.comanda.repository.ProdutoRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -16,54 +18,33 @@ public class ProdutoService {
     @Autowired
     private ProdutoRepository produtoRepository;
 
-    public List<Produto> listarProdutos() {
-        return produtoRepository.findAll();
-    }
+    @Autowired
+    private ItemComandaRepository itemComandaRepository;
 
     public Optional<Produto> buscarPorId(Long id) {
         return produtoRepository.findById(id);
-    }
-
-    public List<Produto> buscarPorIds(List<Long> ids) {
-        return produtoRepository.findAllById(ids);
     }
 
     public Produto salvar(Produto produto) {
         return produtoRepository.save(produto);
     }
 
-    public List<Produto> buscarComFiltros(String nome, Double valorMin, Double valorMax, String categoria) {
-        return produtoRepository.buscarComFiltros(nome, valorMin, valorMax, categoria);
+    /** Lista paginada; nome e categoria vazios significam "sem filtro". */
+    public Page<Produto> buscar(String nome, String categoria, Pageable pageable) {
+        return produtoRepository.buscar(nome == null ? "" : nome.trim(),
+                categoria == null ? "" : categoria.trim(), pageable);
     }
 
-    public Page<Produto> buscarComFiltros(String nome, Double valorMin, Double valorMax, String categoria, Pageable pageable) {
-        return produtoRepository.buscarComFiltros(nome, valorMin, valorMax, categoria, pageable);
+    public List<String> listarCategorias() {
+        return produtoRepository.categorias();
     }
 
-    public Page<Produto> listarProdutos(Pageable pageable) {
-        return produtoRepository.findAll(pageable);
-    }
-
-    public void deletar(Long id){
-        produtoRepository.deleteById(id);
-    }
-
-    public Produto atualizar(Long id, Produto novoProduto){
-        return produtoRepository.findById(id).map(produto -> {
-            produto.setNome(novoProduto.getNome());
-            produto.setPreco(novoProduto.getPreco());
-            produto.setQuantidade(novoProduto.getQuantidade());
-            produto.setDescricao(novoProduto.getDescricao());
-            produto.setCategoria(novoProduto.getCategoria());
-            // só troca a foto se uma nova foi enviada
-            if (novoProduto.getFoto() != null) {
-                produto.setFoto(novoProduto.getFoto());
-                produto.setFotoTipo(novoProduto.getFotoTipo());
-            }
-            return produtoRepository.save(produto);
-        }).orElseGet(()->{
-            novoProduto.setId(id);
-            return produtoRepository.save(novoProduto);
-        });
+    /** Remove o produto; as comandas antigas continuam com o nome e o preço da época. */
+    @Transactional
+    public void excluir(Long id) {
+        Produto produto = produtoRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Produto não encontrado"));
+        itemComandaRepository.desvincularProduto(id);
+        produtoRepository.delete(produto);
     }
 }

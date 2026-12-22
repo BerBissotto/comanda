@@ -7,6 +7,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -55,8 +56,30 @@ public class Comanda {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal total = BigDecimal.ZERO;
 
+    @Column(nullable = false)
+    private boolean cancelada;
+
+    @Column(name = "cancelada_em")
+    private LocalDateTime canceladaEm;
+
     @OneToMany(mappedBy = "comanda", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id ASC")
     private List<ItemComanda> itens = new ArrayList<>();
+
+    // Mesmo formato do recibo: 0007/11-2026
+    public String getNumeroFormatado() {
+        return String.format("%04d/%s-%s", numeroMes, anoMes.substring(5), anoMes.substring(0, 4));
+    }
+
+    private static final DateTimeFormatter FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+    public String getDataHoraFormatada() {
+        return dataHora.format(FORMATO_DATA);
+    }
+
+    public String getCanceladaEmFormatada() {
+        return canceladaEm == null ? "" : canceladaEm.format(FORMATO_DATA);
+    }
 
     public void adicionarItem(ItemComanda item) {
         item.setComanda(this);

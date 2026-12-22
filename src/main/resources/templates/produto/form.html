@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Novo produto')}"></head>
+<head th:replace="~{fragments/layout :: head(${titulo})}"></head>
 <body>
 <header th:replace="~{fragments/layout :: topbar('produtos')}"></header>
 
 <main class="container">
     <div class="page-head">
         <div>
-            <h1 class="page-title">Novo produto</h1>
-            <p class="muted">Preencha os dados e escolha uma imagem para o produto.</p>
+            <h1 class="page-title" th:text="${titulo}">Novo produto</h1>
+            <p class="muted" th:text="${edicao} ? 'Altere os dados do produto. Sem escolher outra imagem, a atual é mantida.' : 'Preencha os dados e escolha uma imagem para o produto.'">Preencha os dados e escolha uma imagem para o produto.</p>
         </div>
     </div>
 
@@ -16,7 +16,9 @@
         <strong>Não foi possível salvar.</strong> <span th:text="${erro}">Mensagem de erro</span>
     </div>
 
-    <form class="card" th:action="@{/produtos/novo}" th:object="${produto}" method="post" enctype="multipart/form-data">
+    <form class="card" th:action="@{/produtos/salvar}" th:object="${produto}" method="post" enctype="multipart/form-data">
+        <input type="hidden" th:field="*{id}">
+        <input type="hidden" th:field="*{temFoto}">
         <div class="form-grid">
             <div class="field">
                 <label class="label" for="nome">Nome<span class="req" aria-hidden="true">*</span></label>
@@ -43,6 +45,14 @@
             </div>
 
             <div class="field field--full">
+                <label class="check">
+                    <input type="checkbox" th:field="*{controlaEstoque}">
+                    <span>Controlar estoque deste produto</span>
+                </label>
+                <p class="muted dica">Marcado: cada venda desconta a quantidade acima e a venda é recusada se faltar. Desmarcado: o produto vende sem limite.</p>
+            </div>
+
+            <div class="field field--full">
                 <label class="label" for="descricao">Descrição</label>
                 <textarea class="input" id="descricao" th:field="*{descricao}" maxlength="500"
                           placeholder="Ingredientes, tamanho, observações…"></textarea>
@@ -60,16 +70,34 @@
                     <span class="muted" id="foto-nome">Nenhuma imagem escolhida</span>
                     <button type="button" class="btn btn-ghost" id="foto-remover" hidden>Remover</button>
                 </div>
+                <label class="check" th:if="${produto.temFoto}">
+                    <input type="checkbox" name="removerFoto" value="true">
+                    <span>Remover a imagem atual (se nenhuma nova for escolhida)</span>
+                </label>
                 <p class="muted" id="foto-erro" role="alert" hidden></p>
-                <div class="preview" id="preview" aria-live="polite">A pré-visualização aparece aqui</div>
+                <div class="preview" id="preview" aria-live="polite" th:text="${produto.temFoto} ? 'Imagem atual mantida. Escolha outra para trocar.' : 'A pré-visualização aparece aqui'">A pré-visualização aparece aqui</div>
             </div>
         </div>
 
         <div class="form-acoes">
+            <button type="button" class="btn btn-danger form-acoes__excluir" th:if="${edicao}"
+                    data-abrir-dialogo="excluir-dialog">Excluir produto</button>
             <a class="btn btn-ghost" th:href="@{/produtos}">Cancelar</a>
             <button class="btn btn-primary" type="submit">Salvar produto</button>
         </div>
     </form>
+
+    <dialog class="cdlg" id="excluir-dialog" th:if="${edicao}" aria-labelledby="excluir-titulo" aria-describedby="excluir-texto">
+        <h2 class="cdlg__titulo" id="excluir-titulo">Excluir este produto?</h2>
+        <p class="cdlg__texto" id="excluir-texto">
+            <strong th:text="${produto.nome}">Produto</strong> sai da lista e não poderá ser recuperado.
+            As comandas já finalizadas continuam com o nome e o preço da época.
+        </p>
+        <form class="cdlg__acoes" th:action="@{/produtos/{id}/excluir(id=${produto.id})}" method="post">
+            <button type="button" class="btn btn-ghost" data-fechar-dialogo autofocus>Cancelar</button>
+            <button type="submit" class="btn btn-danger">Excluir produto</button>
+        </form>
+    </dialog>
 </main>
 
 <script th:src="@{/js/produto-form.js}" defer></script>

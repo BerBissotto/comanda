@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Histórico')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar('historico')}"></header>
+
+<main class="container">
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">Histórico de comandas</h1>
+            <p class="muted">Selecione uma comanda para ver os itens, reimprimir ou cancelar.</p>
+        </div>
+    </div>
+
+    <form class="filtros" th:action="@{/comandas}" method="get" role="search">
+        <div class="field filtros__busca">
+            <label class="label" for="filtro-q">Buscar por cliente ou telefone</label>
+            <input class="input" id="filtro-q" name="q" type="search" maxlength="120" th:value="${q}" placeholder="Nome ou telefone">
+        </div>
+        <div class="filtros__acoes">
+            <button type="submit" class="btn btn-primary">Buscar</button>
+            <a class="btn btn-ghost" th:if="${!q.isEmpty()}" th:href="@{/comandas}">Limpar</a>
+        </div>
+    </form>
+
+    <div class="empty" th:if="${comandas.empty}">
+        <p th:text="${q.isEmpty()} ? 'Nenhuma comanda finalizada ainda.' : 'Nenhuma comanda encontrada para essa busca.'">Nenhuma comanda finalizada ainda.</p>
+        <a class="btn btn-primary" th:if="${q.isEmpty()}" th:href="@{/produtos}">Escolher produtos</a>
+    </div>
+
+    <!-- cada linha é um link para o detalhe da comanda -->
+    <ul class="usuarios" role="list" th:unless="${comandas.empty}">
+        <li th:each="c : ${comandas.content}">
+            <a class="hist" th:href="@{/comandas/{id}(id=${c.id})}">
+                <span class="hist__numero" th:text="${'Nº ' + c.numeroFormatado}">Nº 0001/12-2026</span>
+                <span class="hist__cliente" th:text="${c.clienteNome}">Cliente</span>
+                <span class="hist__data muted" th:text="${c.dataHoraFormatada}">01/12/2026 12:00</span>
+                <span class="hist__total" th:text="${'R$ ' + #numbers.formatDecimal(c.total, 1, 'POINT', 2, 'COMMA')}">R$ 0,00</span>
+                <span class="badge badge--inativo hist__status" th:if="${c.cancelada}">Cancelada</span>
+                <svg class="usuario__seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </a>
+        </li>
+    </ul>
+
+    <nav class="paginacao" aria-label="Paginação do histórico" th:if="${comandas.totalPages > 1}">
+        <a class="paginacao__item" th:if="${comandas.hasPrevious()}"
+           th:href="@{/comandas(pagina=${comandas.number - 1}, q=${q})}" aria-label="Página anterior">‹ Anterior</a>
+        <span class="paginacao__item is-disabled" th:unless="${comandas.hasPrevious()}" aria-hidden="true">‹ Anterior</span>
+
+        <th:block th:each="n : ${paginas}">
+            <span class="paginacao__reticencias" th:if="${n == -1}" aria-hidden="true">…</span>
+            <a class="paginacao__item" th:if="${n != -1 and n != comandas.number}"
+               th:href="@{/comandas(pagina=${n}, q=${q})}" th:text="${n + 1}" th:aria-label="${'Página ' + (n + 1)}">1</a>
+            <span class="paginacao__item is-active" th:if="${n == comandas.number}"
+                  th:text="${n + 1}" aria-current="page">1</span>
+        </th:block>
+
+        <a class="paginacao__item" th:if="${comandas.hasNext()}"
+           th:href="@{/comandas(pagina=${comandas.number + 1}, q=${q})}" aria-label="Próxima página">Próxima ›</a>
+        <span class="paginacao__item is-disabled" th:unless="${comandas.hasNext()}" aria-hidden="true">Próxima ›</span>
+
+        <p class="muted paginacao__resumo"
+           th:text="${'Mostrando ' + (comandas.number * comandas.size + 1) + '–' + (comandas.number * comandas.size + comandas.numberOfElements) + ' de ' + comandas.totalElements + ' comandas'}"></p>
+    </nav>
+</main>
+</body>
+</html>

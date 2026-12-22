@@ -22,6 +22,10 @@ public class Produto {
     private String descricao;
     private String categoria;
     private int quantidade;
+
+    // Só os produtos marcados descontam do estoque ao vender (e recusam a venda se faltar)
+    @Column(name = "controla_estoque", nullable = false)
+    private boolean controlaEstoque;
     private double preco;
 
     // Uma única foto por produto, guardada direto na tabela
@@ -39,6 +43,7 @@ public class Produto {
                 ", nome='" + nome + '\'' +
                 ", categoria='" + categoria + '\'' +
                 ", quantidade=" + quantidade +
+                ", controlaEstoque=" + controlaEstoque +
                 ", descricao='" + descricao + '\'' +
                 ", preco=" + preco +
                 ", temFoto=" + (foto != null) +

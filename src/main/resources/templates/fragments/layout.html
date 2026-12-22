@@ -21,6 +21,7 @@
         <a class="brand" th:href="@{/produtos}">Comanda</a>
 
         <a class="nav-link" th:href="@{/produtos}" th:classappend="${ativo == 'produtos'} ? 'is-active'">Produtos</a>
+        <a class="nav-link" th:href="@{/comandas}" th:classappend="${ativo == 'historico'} ? 'is-active'">Histórico</a>
         <!-- só o perfil ADMIN enxerga a opção (ehAdmin vem do NavegacaoAdvice) -->
         <a class="nav-link" th:if="${ehAdmin}" th:href="@{/usuarios}" th:classappend="${ativo == 'usuarios'} ? 'is-active'">Usuários</a>
         <a class="nav-link" th:href="@{/comanda}" th:classappend="${ativo == 'comanda'} ? 'is-active'">

@@ -16,9 +16,36 @@
         </a>
     </div>
 
-    <div class="empty" th:if="${produtos.empty}">
+    <div class="alert alert--ok" role="status" th:if="${sucesso}" th:text="${sucesso}">Produto cadastrado.</div>
+    <div class="alert alert--erro" role="alert" th:if="${erro}" th:text="${erro}">Mensagem de erro</div>
+
+    <!-- busca por nome e filtro por categoria (GET: o endereço da página guarda o filtro) -->
+    <form class="filtros" th:action="@{/produtos}" method="get" role="search">
+        <div class="field filtros__busca">
+            <label class="label" for="filtro-q">Buscar produto</label>
+            <input class="input" id="filtro-q" name="q" type="search" maxlength="120" th:value="${q}" placeholder="Nome do produto">
+        </div>
+        <div class="field filtros__categoria" th:if="${!categorias.empty}">
+            <label class="label" for="filtro-categoria">Categoria</label>
+            <select class="input" id="filtro-categoria" name="categoria">
+                <option value="">Todas</option>
+                <option th:each="c : ${categorias}" th:value="${c}" th:text="${c}" th:selected="${c == categoria}">Lanches</option>
+            </select>
+        </div>
+        <div class="filtros__acoes">
+            <button type="submit" class="btn btn-primary">Filtrar</button>
+            <a class="btn btn-ghost" th:if="${filtrando}" th:href="@{/produtos}">Limpar</a>
+        </div>
+    </form>
+
+    <div class="empty" th:if="${produtos.empty and !filtrando}">
         <p>Nenhum produto cadastrado ainda.</p>
         <a class="btn btn-primary" th:href="@{/produtos/form}">Cadastrar o primeiro produto</a>
+    </div>
+
+    <div class="empty" th:if="${produtos.empty and filtrando}">
+        <p>Nenhum produto encontrado com esse filtro.</p>
+        <a class="btn btn-ghost" th:href="@{/produtos}">Limpar filtro</a>
     </div>
 
     <ul class="produtos-grid" id="produtos-grid" th:unless="${produtos.empty}">
@@ -26,6 +53,8 @@
             th:data-id="${p.id}"
             th:data-nome="${p.nome}"
             th:data-descricao="${p.descricao}"
+            th:data-estoque="${p.controlaEstoque} ? ${p.quantidade < 0 ? 0 : p.quantidade} : ''"
+            th:data-editar="@{/produtos/{id}/editar(id=${p.id})}"
             th:data-preco="${#numbers.formatDecimal(p.preco, 1, 'NONE', 2, 'POINT')}"
             th:data-foto="${p.foto != null} ? @{/produtos/{id}/foto(id=${p.id})} : ''">
 
@@ -35,6 +64,7 @@
                     <svg th:unless="${p.foto != null}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5-8 8"/></svg>
                 </span>
                 <span class="badge badge--accent produto-card__badge" data-selo hidden></span>
+                <span class="badge badge--inativo produto-card__esgotado" th:if="${p.controlaEstoque and p.quantidade <= 0}">Esgotado</span>
                 <span class="produto-card__info">
                     <span class="produto-card__nome" th:text="${p.nome}">Nome do produto</span>
                     <span class="produto-card__preco"
@@ -46,19 +76,19 @@
 
     <nav class="paginacao" aria-label="Paginação de produtos" th:if="${produtos.totalPages > 1}">
         <a class="paginacao__item" th:if="${produtos.hasPrevious()}"
-           th:href="@{/produtos(pagina=${produtos.number - 1})}" aria-label="Página anterior">‹ Anterior</a>
+           th:href="@{/produtos(pagina=${produtos.number - 1}, q=${q}, categoria=${categoria})}" aria-label="Página anterior">‹ Anterior</a>
         <span class="paginacao__item is-disabled" th:unless="${produtos.hasPrevious()}" aria-hidden="true">‹ Anterior</span>
 
         <th:block th:each="n : ${paginas}">
             <span class="paginacao__reticencias" th:if="${n == -1}" aria-hidden="true">…</span>
             <a class="paginacao__item" th:if="${n != -1 and n != produtos.number}"
-               th:href="@{/produtos(pagina=${n})}" th:text="${n + 1}" th:aria-label="${'Página ' + (n + 1)}">1</a>
+               th:href="@{/produtos(pagina=${n}, q=${q}, categoria=${categoria})}" th:text="${n + 1}" th:aria-label="${'Página ' + (n + 1)}">1</a>
             <span class="paginacao__item is-active" th:if="${n == produtos.number}"
                   th:text="${n + 1}" aria-current="page">1</span>
         </th:block>
 
         <a class="paginacao__item" th:if="${produtos.hasNext()}"
-           th:href="@{/produtos(pagina=${produtos.number + 1})}" aria-label="Próxima página">Próxima ›</a>
+           th:href="@{/produtos(pagina=${produtos.number + 1}, q=${q}, categoria=${categoria})}" aria-label="Próxima página">Próxima ›</a>
         <span class="paginacao__item is-disabled" th:unless="${produtos.hasNext()}" aria-hidden="true">Próxima ›</span>
 
         <p class="muted paginacao__resumo"
@@ -86,6 +116,7 @@
                 <h2 class="pdlg__nome" id="pdlg-nome" data-nome></h2>
                 <p class="pdlg__descricao" id="pdlg-descricao" data-descricao></p>
                 <p class="pdlg__preco" data-preco></p>
+                <p class="muted" data-estoque-info hidden></p>
             </div>
 
             <div>
@@ -106,6 +137,7 @@
                     </span>
                 </button>
                 <button type="button" class="btn btn-danger" data-acao="remover" hidden>Remover da comanda</button>
+                <a class="btn btn-ghost" data-editar href="#">Editar produto</a>
             </div>
         </div>
     </div>
