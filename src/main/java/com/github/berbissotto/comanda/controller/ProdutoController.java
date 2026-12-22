@@ -11,6 +11,7 @@ import org.springframework.data.domain.Sort;
 import com.github.berbissotto.comanda.service.ImagemUpload;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -18,6 +19,9 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -34,22 +38,41 @@ public class ProdutoController {
 
     @GetMapping("/form")
     public String novoProduto(Model model) {
-        model.addAttribute("produto", new ProdutoForm());
-        return "produto/form";
+        return formulario(model, new ProdutoForm(), false);
+    }
+
+    @GetMapping("/{id}/editar")
+    public String editarProduto(@PathVariable Long id, Model model) {
+        Produto produto = produtoService.buscarPorId(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return formulario(model, ProdutoForm.from(produto), true);
     }
 
     @GetMapping
-    public String listaProdutos(@RequestParam(name = "pagina", defaultValue = "0") int pagina, Model model) {
-        Page<Produto> produtos = produtoService.listarProdutos(
+    public String listaProdutos(@RequestParam(name = "pagina", defaultValue = "0") int pagina,
+                                @RequestParam(name = "q", defaultValue = "") String q,
+                                @RequestParam(name = "categoria", defaultValue = "") String categoria,
+                                Model model) {
+        String busca = q.trim();
+        String filtroCategoria = categoria.trim();
+        Page<Produto> produtos = produtoService.buscar(busca, filtroCategoria,
                 PageRequest.of(Math.max(pagina, 0), TAMANHO_PAGINA, Sort.by("nome").ascending()));
 
         // Pediu uma página além da última (ex.: após excluir produtos): volta para a última
         if (produtos.getTotalPages() > 0 && pagina >= produtos.getTotalPages()) {
-            return "redirect:/produtos?pagina=" + (produtos.getTotalPages() - 1);
+            return "redirect:" + UriComponentsBuilder.fromPath("/produtos")
+                    .queryParam("pagina", produtos.getTotalPages() - 1)
+                    .queryParam("q", busca)
+                    .queryParam("categoria", filtroCategoria)
+                    .build().encode().toUriString();
         }
 
         model.addAttribute("produtos", produtos);
         model.addAttribute("paginas", janelaDePaginas(produtos.getNumber(), produtos.getTotalPages()));
+        model.addAttribute("q", busca);
+        model.addAttribute("categoria", filtroCategoria);
+        model.addAttribute("categorias", produtoService.listarCategorias());
+        model.addAttribute("filtrando", !busca.isEmpty() || !filtroCategoria.isEmpty());
         return "produto/lista";
     }
 
@@ -93,38 +116,35 @@ public class ProdutoController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    @PostMapping("/novo")
+    @PostMapping("/salvar")
     public String salvarProduto(@Valid @ModelAttribute("produto") ProdutoForm form,
                                 BindingResult result,
                                 @RequestParam(value = "foto", required = false) MultipartFile arquivo,
-                                Model model) {
+                                @RequestParam(value = "removerFoto", defaultValue = "false") boolean removerFoto,
+                                Model model,
+                                RedirectAttributes redirect) {
+        boolean edicao = form.getId() != null;
         if (result.hasErrors()) {
             String mensagem = result.getAllErrors().stream()
                     .map(erro -> erro.getDefaultMessage())
                     .findFirst().orElse("Dados inválidos");
             // erro de conversão (ex.: texto no campo de preço) vem com mensagem técnica
-            model.addAttribute("erro", result.hasFieldErrors("preco") || result.hasFieldErrors("quantidade")
+            return formularioComErro(model, edicao, result.hasFieldErrors("preco") || result.hasFieldErrors("quantidade")
                     ? "Confira o preço e a quantidade informados" : mensagem);
-            return "produto/form";
         }
 
-        try {
-            if (form.getNome() == null || form.getNome().isBlank()) {
-                throw new IllegalArgumentException("Informe o nome do produto");
-            }
-            if (form.getPreco() == null || form.getPreco() < 0) {
-                throw new IllegalArgumentException("Informe um preço válido");
-            }
-            if (form.getQuantidade() == null || form.getQuantidade() < 0) {
-                throw new IllegalArgumentException("Informe uma quantidade válida");
-            }
+        Produto produto = edicao
+                ? produtoService.buscarPorId(form.getId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND))
+                : new Produto();
 
-            Produto produto = new Produto();
+        try {
             produto.setNome(form.getNome());
             produto.setQuantidade(form.getQuantidade());
             produto.setDescricao(form.getDescricao());
             produto.setCategoria(form.getCategoria());
             produto.setPreco(form.getPreco());
+            produto.setControlaEstoque(form.isControlaEstoque());
 
             if (arquivo != null && !arquivo.isEmpty()) {
                 byte[] bytes = arquivo.getBytes();
@@ -134,13 +154,45 @@ public class ProdutoController {
                                 "A imagem precisa ser PNG, JPEG, WebP ou GIF"));
                 produto.setFoto(bytes);
                 produto.setFotoTipo(tipo);
+            } else if (edicao && removerFoto) {
+                produto.setFoto(null);
+                produto.setFotoTipo(null);
             }
+            // edição sem arquivo novo mantém a foto atual
 
             produtoService.salvar(produto);
-            return "redirect:/produtos";
         } catch (IOException | IllegalArgumentException exception) {
-            model.addAttribute("erro", exception.getMessage());
-            return "produto/form";
+            return formularioComErro(model, edicao, exception.getMessage());
         }
+
+        redirect.addFlashAttribute("sucesso", edicao ? "Alterações salvas." : "Produto cadastrado.");
+        return "redirect:/produtos";
+    }
+
+    @PostMapping("/{id}/excluir")
+    public String excluirProduto(@PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            produtoService.excluir(id);
+            redirect.addFlashAttribute("sucesso", "Produto excluído. As comandas antigas continuam intactas.");
+        } catch (IllegalArgumentException exception) {
+            redirect.addFlashAttribute("erro", exception.getMessage());
+        }
+        return "redirect:/produtos";
+    }
+
+    private String formulario(Model model, ProdutoForm form, boolean edicao) {
+        model.addAttribute("produto", form);
+        return paginaDoFormulario(model, edicao);
+    }
+
+    private String formularioComErro(Model model, boolean edicao, String mensagem) {
+        model.addAttribute("erro", mensagem);
+        return paginaDoFormulario(model, edicao);
+    }
+
+    private String paginaDoFormulario(Model model, boolean edicao) {
+        model.addAttribute("edicao", edicao);
+        model.addAttribute("titulo", edicao ? "Editar produto" : "Novo produto");
+        return "produto/form";
     }
 }

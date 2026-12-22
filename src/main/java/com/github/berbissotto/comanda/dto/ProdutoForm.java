@@ -32,6 +32,11 @@ public class ProdutoForm {
     @DecimalMax(value = "1000000", message = "Preço acima do permitido")
     private Double preco;
 
+    private boolean controlaEstoque;
+
+    // Só exibição: a edição mostra a foto atual e oferece removê-la
+    private boolean temFoto;
+
     public static ProdutoForm from(Produto produto) {
         ProdutoForm form = new ProdutoForm();
         form.setId(produto.getId());
@@ -40,6 +45,8 @@ public class ProdutoForm {
         form.setDescricao(produto.getDescricao());
         form.setCategoria(produto.getCategoria());
         form.setPreco(produto.getPreco());
+        form.setControlaEstoque(produto.isControlaEstoque());
+        form.setTemFoto(produto.getFoto() != null);
         return form;
     }
 
@@ -89,5 +96,21 @@ public class ProdutoForm {
 
     public void setPreco(Double preco) {
         this.preco = preco;
+    }
+
+    public boolean isControlaEstoque() {
+        return controlaEstoque;
+    }
+
+    public void setControlaEstoque(boolean controlaEstoque) {
+        this.controlaEstoque = controlaEstoque;
+    }
+
+    public boolean isTemFoto() {
+        return temFoto;
+    }
+
+    public void setTemFoto(boolean temFoto) {
+        this.temFoto = temFoto;
     }
 }

@@ -1085,3 +1085,85 @@ select.input { cursor: pointer; }
   }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .01ms; }
 }
+
+/* ---------- busca e filtros (produtos e histórico) ---------- */
+.filtros { display: grid; gap: 12px; margin-bottom: 24px; }
+.filtros__acoes { display: flex; gap: 12px; }
+@media (min-width: 640px) {
+  .filtros { grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; }
+  .filtros__categoria { min-width: 12rem; }
+}
+.filtros:not(:has(.filtros__categoria)) { grid-template-columns: minmax(0, 1fr) auto; }
+
+/* ---------- caixa de seleção com texto ---------- */
+.check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.check input { width: 16px; height: 16px; accent-color: var(--accent-strong); }
+
+.form-acoes__excluir { margin-right: auto; }
+
+.produto-card__esgotado { position: absolute; top: 8px; left: 8px; }
+
+/* ---------- diálogo de confirmação (excluir produto, cancelar comanda) ---------- */
+.cdlg {
+  width: min(calc(100vw - 32px), 28rem);
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-flat);
+}
+.cdlg::backdrop { background: rgba(0, 0, 0, .6); }
+.cdlg__titulo { font-size: 1.25rem; margin-bottom: 12px; }
+.cdlg__texto { color: var(--text-soft); margin-bottom: 24px; }
+.cdlg__acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+
+/* ---------- histórico: linha de cada comanda ---------- */
+.hist {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 20px;
+  grid-template-areas:
+    "numero total seta"
+    "cliente status seta"
+    "data data seta";
+  align-items: center;
+  gap: 4px 16px;
+  padding: 12px 16px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--t-fast) var(--ease);
+}
+.hist:hover { background: var(--surface-hover); }
+.hist:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.hist__numero { grid-area: numero; font-weight: 600; }
+.hist__cliente { grid-area: cliente; overflow-wrap: anywhere; }
+.hist__data { grid-area: data; }
+.hist__total { grid-area: total; justify-self: end; font-weight: 600; }
+.hist__status { grid-area: status; justify-self: end; }
+.hist .usuario__seta { grid-area: seta; }
+
+@media (min-width: 768px) {
+  .hist {
+    grid-template-columns: 9rem minmax(0, 1fr) 10rem 8rem 6rem 20px;
+    grid-template-areas: "numero cliente data total status seta";
+    gap: 16px;
+    padding: 16px 24px;
+  }
+  .hist__status { justify-self: start; }
+}
+
+/* ---------- detalhe da comanda ---------- */
+.det-itens { display: flex; flex-direction: column; margin-bottom: 16px; }
+.det-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "nome subtotal" "unit unit";
+  gap: 4px 16px;
+  padding: 12px 0;
+}
+.det-item + .det-item { border-top: 1px solid var(--border); }
+.det-item__nome { grid-area: nome; font-weight: 600; overflow-wrap: anywhere; }
+.det-item .muted { grid-area: unit; }
+.det-item__subtotal { grid-area: subtotal; font-weight: 600; }
+.det-dados { display: grid; gap: 4px; }
+.det-dados dd { margin: 0 0 12px; overflow-wrap: anywhere; }

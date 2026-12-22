@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Comanda ' + ${comanda.numeroFormatado})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: topbar('historico')}"></header>
+
+<main class="container">
+    <div class="page-head">
+        <div>
+            <h1 class="page-title" th:text="${'Comanda nº ' + comanda.numeroFormatado}">Comanda nº 0001/12-2026</h1>
+            <p class="muted">
+                <span th:text="${comanda.dataHoraFormatada}">01/12/2026 12:00</span>
+                <span th:if="${comanda.mesa != null}" th:text="${' · Mesa ' + comanda.mesa}"></span>
+            </p>
+        </div>
+        <span class="badge badge--inativo" th:if="${comanda.cancelada}"
+              th:text="${'Cancelada em ' + comanda.canceladaEmFormatada}">Cancelada</span>
+    </div>
+
+    <div class="alert alert--ok" role="status" th:if="${sucesso}" th:text="${sucesso}">Comanda cancelada.</div>
+    <div class="alert alert--erro" role="alert" th:if="${erro}" th:text="${erro}">Mensagem de erro</div>
+
+    <div class="final-grid">
+        <section class="card" aria-labelledby="titulo-itens">
+            <h2 class="card__title" id="titulo-itens">Itens</h2>
+            <ul class="det-itens" role="list">
+                <li class="det-item" th:each="i : ${comanda.itens}">
+                    <span class="det-item__nome" th:text="${i.quantidade + ' x ' + i.nomeProduto}">2 x X-Burger</span>
+                    <span class="muted" th:text="${'R$ ' + #numbers.formatDecimal(i.precoUnitario, 1, 'POINT', 2, 'COMMA') + ' cada'}">R$ 10,00 cada</span>
+                    <span class="det-item__subtotal" th:text="${'R$ ' + #numbers.formatDecimal(i.subtotal, 1, 'POINT', 2, 'COMMA')}">R$ 20,00</span>
+                </li>
+            </ul>
+            <div class="total-linha">
+                <div class="label">Total</div>
+                <div class="total-linha__valor" th:text="${'R$ ' + #numbers.formatDecimal(comanda.total, 1, 'POINT', 2, 'COMMA')}">R$ 0,00</div>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="titulo-cliente">
+            <h2 class="card__title" id="titulo-cliente">Cliente</h2>
+            <dl class="det-dados">
+                <dt class="label">Nome</dt><dd th:text="${comanda.clienteNome}">Cliente</dd>
+                <dt class="label">Telefone</dt><dd th:text="${comanda.telefone}">(00) 00000-0000</dd>
+                <dt class="label">Endereço</dt><dd th:text="${comanda.endereco}">Rua, número</dd>
+                <th:block th:if="${comanda.observacoes != null}">
+                    <dt class="label">Observações</dt><dd th:text="${comanda.observacoes}">Obs.</dd>
+                </th:block>
+            </dl>
+        </section>
+    </div>
+
+    <div class="acoes-final">
+        <a class="btn btn-ghost" th:href="@{/comandas}">Voltar ao histórico</a>
+        <button type="button" class="btn btn-danger" th:unless="${comanda.cancelada}" data-abrir-dialogo="cancelar-dialog">Cancelar comanda</button>
+        <button type="button" class="btn btn-ghost" data-imprimir="pdf">Imprimir em PDF</button>
+        <button type="button" class="btn btn-primary" id="btn-imprimir" data-imprimir="termica">Reimprimir</button>
+    </div>
+
+    <dialog class="cdlg" id="cancelar-dialog" th:unless="${comanda.cancelada}" aria-labelledby="cancelar-titulo" aria-describedby="cancelar-texto">
+        <h2 class="cdlg__titulo" id="cancelar-titulo">Cancelar esta comanda?</h2>
+        <p class="cdlg__texto" id="cancelar-texto">
+            A comanda continua no histórico como cancelada. O estoque dos produtos com controle de estoque é devolvido. Não dá para desfazer.
+        </p>
+        <form class="cdlg__acoes" th:action="@{/comandas/{id}/cancelar(id=${comanda.id})}" method="post">
+            <button type="button" class="btn btn-ghost" data-fechar-dialogo autofocus>Voltar</button>
+            <button type="submit" class="btn btn-danger">Cancelar comanda</button>
+        </form>
+    </dialog>
+</main>
+
+<!-- Conteúdo que vai para o papel (só aparece na impressão) -->
+<section class="recibo" id="recibo" aria-hidden="true">
+    <h2 th:text="${'COMANDA Nº ' + comanda.numeroFormatado}">COMANDA Nº 0001/12-2026</h2>
+    <div class="centro" th:if="${comanda.cancelada}">*** CANCELADA ***</div>
+    <div class="centro" th:text="${comanda.dataHoraFormatada}">01/12/2026 12:00</div>
+    <div class="centro" th:if="${comanda.mesa != null}" th:text="${'Mesa: ' + comanda.mesa}">Mesa: 1</div>
+    <hr>
+    <th:block th:each="i : ${comanda.itens}">
+        <div class="linha"><span th:text="${i.quantidade + ' x ' + i.nomeProduto}">1 x Item</span><span th:text="${'R$ ' + #numbers.formatDecimal(i.subtotal, 1, 'POINT', 2, 'COMMA')}">R$ 0,00</span></div>
+        <div class="linha"><span th:text="${'  R$ ' + #numbers.formatDecimal(i.precoUnitario, 1, 'POINT', 2, 'COMMA') + ' cada'}">R$ 0,00 cada</span><span></span></div>
+    </th:block>
+    <hr>
+    <div class="linha total"><span>TOTAL</span><span th:text="${'R$ ' + #numbers.formatDecimal(comanda.total, 1, 'POINT', 2, 'COMMA')}">R$ 0,00</span></div>
+    <hr>
+    <div th:text="${'Cliente: ' + comanda.clienteNome}">Cliente</div>
+    <div th:text="${'Telefone: ' + comanda.telefone}">Telefone</div>
+    <div th:text="${'Endereço: ' + comanda.endereco}">Endereço</div>
+    <th:block th:if="${comanda.observacoes != null}"><hr><div th:text="${'Obs.: ' + comanda.observacoes}">Obs.</div></th:block>
+    <hr><div class="centro">Documento sem valor fiscal</div>
+</section>
+
+<script th:src="@{/js/historico.js}" defer></script>
+</body>
+</html>

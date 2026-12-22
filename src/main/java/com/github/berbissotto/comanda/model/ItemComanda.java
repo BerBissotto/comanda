@@ -36,6 +36,10 @@ public class ItemComanda {
     @Column(nullable = false)
     private int quantidade;
 
+    // Verdadeiro quando a venda descontou este item do estoque do produto
+    @Column(name = "baixou_estoque", nullable = false)
+    private boolean baixouEstoque;
+
     public BigDecimal getSubtotal() {
         return precoUnitario.multiply(BigDecimal.valueOf(quantidade));
     }

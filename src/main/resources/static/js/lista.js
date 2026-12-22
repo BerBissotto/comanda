@@ -44,6 +44,9 @@
     nome: dlg.querySelector('[data-nome]'),
     descricao: dlg.querySelector('[data-descricao]'),
     preco: dlg.querySelector('[data-preco]'),
+    estoque: dlg.querySelector('[data-estoque-info]'),
+    editar: dlg.querySelector('[data-editar]'),
+    mais: dlg.querySelector('[data-acao="mais"]'),
     campo: dlg.querySelector('[data-qtd]'),
     menos: dlg.querySelector('[data-acao="menos"]'),
     adicionar: dlg.querySelector('[data-acao="adicionar"]'),
@@ -64,7 +67,17 @@
     };
   }
 
-  function lerQtd() { return window.Comanda.limitar(D.campo.value); }
+  // Saldo do produto quando ele controla estoque (vazio = vende sem limite); o servidor confere de novo
+  function estoqueDe(card) {
+    return card.dataset.estoque ? Number(card.dataset.estoque) : (card.dataset.estoque === '0' ? 0 : null);
+  }
+
+  function maximo() {
+    var e = atual ? estoqueDe(atual) : null;
+    return e === null ? window.Comanda.QTD_MAX : Math.max(1, Math.min(e, window.Comanda.QTD_MAX));
+  }
+
+  function lerQtd() { return Math.min(window.Comanda.limitar(D.campo.value), maximo()); }
 
   /* ---- estado do selo no card da lista ---- */
   function atualizarCard(card) {
@@ -89,7 +102,10 @@
     D.adicionar.querySelector('[data-rotulo]').textContent = item ? 'Atualizar quantidade' : 'Adicionar à comanda';
     D.remover.hidden = !item;
     if (item && document.activeElement !== D.campo) D.campo.value = item.quantidade;
+    var esgotado = estoqueDe(atual) === 0;
     D.menos.disabled = lerQtd() <= 1;
+    D.mais.disabled = esgotado || lerQtd() >= maximo();
+    D.adicionar.disabled = esgotado;
   }
 
   function atualizarTudo() {
@@ -104,6 +120,10 @@
     D.nome.textContent = d.nome;
     D.descricao.textContent = card.dataset.descricao ? card.dataset.descricao : 'Sem descrição.';
     D.preco.textContent = window.Comanda.moeda(d.preco);
+    var estoque = estoqueDe(card);
+    D.estoque.hidden = estoque === null;
+    D.estoque.textContent = estoque === 0 ? 'Esgotado' : 'Em estoque: ' + estoque;
+    D.editar.href = card.dataset.editar;
 
     D.midia.classList.remove('is-loaded');
     if (d.foto) {
@@ -219,7 +239,7 @@
     if (!alvo || !atual) return;
     var acao = alvo.dataset.acao;
 
-    if (acao === 'mais') { D.campo.value = window.Comanda.limitar(lerQtd() + 1); atualizarDialog(); }
+    if (acao === 'mais') { D.campo.value = Math.min(lerQtd() + 1, maximo()); atualizarDialog(); }
     if (acao === 'menos') { D.campo.value = window.Comanda.limitar(lerQtd() - 1); atualizarDialog(); }
     if (acao === 'fechar') fechar(e.detail === 0);
     if (acao === 'adicionar') {
@@ -238,13 +258,13 @@
   });
 
   dlg.addEventListener('input', function (e) {
-    if (e.target.matches('[data-qtd]')) D.menos.disabled = window.Comanda.limitar(e.target.value) <= 1;
+    if (e.target.matches('[data-qtd]')) D.menos.disabled = lerQtd() <= 1;
   });
 
   // Ao sair do campo, normaliza o valor digitado (vazio, 0, negativo...)
   dlg.addEventListener('change', function (e) {
     if (e.target.matches('[data-qtd]')) {
-      e.target.value = window.Comanda.limitar(e.target.value);
+      e.target.value = lerQtd();
       atualizarDialog();
     }
   });

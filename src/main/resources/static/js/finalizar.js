@@ -12,7 +12,8 @@
     progresso: { iniciar: function () {}, concluir: function () {}, reiniciar: function () {}, definir: function () {} },
     ocupado: function () {},
     midia: function () {},
-    revelar: function () {}
+    revelar: function () {},
+    imprimir: function () { window.print(); }
   };
 
   var lista = document.getElementById('itens');
@@ -394,22 +395,7 @@
     UI.progresso.iniciar();
     garantirSalva().then(function (comanda) {
       montarRecibo(comanda);
-      var estilo = document.createElement('style');
-      estilo.id = 'estilo-pagina';
-      estilo.textContent = modo === 'termica'
-        ? '@page { size: 80mm auto; margin: 4mm; }'
-        : '@page { size: A4; margin: 16mm; }';
-      document.head.appendChild(estilo);
-      document.body.dataset.print = modo;
-
-      var limpar = function () {
-        var e = document.getElementById('estilo-pagina');
-        if (e) e.remove();
-        delete document.body.dataset.print;
-        window.removeEventListener('afterprint', limpar);
-      };
-      window.addEventListener('afterprint', limpar);
-      window.print();
+      UI.imprimir(modo);
     }).catch(function (erro) {
       mostrarMensagem('erro', '<strong>Não foi possível finalizar.</strong> ' + esc(erro.message));
     }).finally(function () {
